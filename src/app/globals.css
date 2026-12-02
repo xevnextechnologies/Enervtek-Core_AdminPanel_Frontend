@@ -1,26 +1,121 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ------------------------------------------------------------------------------------------
+   EnervTek admin theme. Same palette as the customer dashboards (din_poc): off-white
+   background, forest-green brand, a dark green sidebar. Tokens are plain CSS variables so
+   Tailwind utilities (bg-panel, text-muted, border-line, ...) can use them.
+------------------------------------------------------------------------------------------- */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-bg: #f7f8f5;
+  --color-panel: #ffffff;
+  --color-sunken: #f2f6f1;
+  --color-mint: #e8f2ec;
+  --color-line: #e2e8e3;
+  --color-line-strong: #b9c9bf;
+  --color-fg: #18251f;
+  --color-muted: #5d6b63;
+  --color-faint: #8a948e;
+
+  --color-brand: #237a57;
+  --color-brand-hover: #1c6648;
+  --color-brand-dark: #173629;
+  --color-brand-soft: #8fd3ae;
+
+  --color-ok: #237a57;
+  --color-ok-bg: #e3f3ea;
+  --color-warn: #8f5a10;
+  --color-warn-bg: #fff1d6;
+  --color-danger: #c2410c;
+  --color-danger-hover: #a3370a;
+  --color-danger-bg: #fde8de;
+  --color-info: #2f6aa8;
+  --color-info-bg: #e4eef9;
+
+  --color-sidebar: #12271e;
+  --color-sidebar-fg: #c9d6cf;
+  --color-sidebar-muted: #7f9589;
+  --color-sidebar-hover: #1b3529;
+  --color-sidebar-active: #22432f;
+
+  --radius-DEFAULT: 8px;
+  --shadow-card: 0 1px 2px rgb(24 37 31 / 0.04), 0 2px 8px rgb(24 37 31 / 0.04);
+  --shadow-pop: 0 12px 40px rgb(24 37 31 / 0.18);
+
+  --animate-fade-in: fade-in 150ms ease-out;
+  --animate-pop-in: pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-line);
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+  ::selection {
+    background: rgb(143 211 174 / 0.5);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility card {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+
+@utility eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
 }
