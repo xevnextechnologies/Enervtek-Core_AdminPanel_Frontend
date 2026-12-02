@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, markSessionActive } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/utils";
 
 /**
@@ -14,7 +14,10 @@ export async function GET(request: NextRequest) {
   if (code && code.length <= 512) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(next, origin));
+    if (!error) {
+      await markSessionActive();
+      return NextResponse.redirect(new URL(next, origin));
+    }
   }
   return NextResponse.redirect(new URL("/login?error=link_invalid", origin));
 }

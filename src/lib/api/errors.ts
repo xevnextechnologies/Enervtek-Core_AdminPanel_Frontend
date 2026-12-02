@@ -38,6 +38,7 @@ const FRIENDLY: Record<string, string> = {
   core_unreachable: "The EnervTek server can't be reached. Check that enervtek-core is running.",
   not_authenticated: "Your session has ended. Please log in again.",
   invalid_token: "Your session has ended. Please log in again.",
+  idle_timeout: "You were logged out after 30 minutes without activity.",
   validation_error: "Some fields are invalid. Check the highlighted fields.",
   auth_service_unavailable: "The login service (Supabase) didn't respond. Try again in a moment.",
   invalid_register_map: "The register map has problems; they are listed below the table.",

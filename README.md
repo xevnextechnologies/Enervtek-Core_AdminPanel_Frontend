@@ -78,11 +78,13 @@ Changing a device's intervals, bus settings, or its meters' CT/PT ratios or regi
 | Invitation | enervtek-core asks Supabase to e-mail an invite that leads to `APP_URL`. The tokens arrive in the URL fragment; `AuthFragmentHandler` hands them to the server once, removes them from the address bar, then shows *Choose a password* |
 | Forgot password | Supabase e-mails a PKCE link to `/auth/callback`, then *Choose a password* |
 | Session refresh | `src/proxy.ts` refreshes the token on every request |
+| Closing the browser | Logs out: the session cookies have no expiry date, so the browser deletes them when it closes |
+| 30 minutes without activity | Logs out. The page asks *Are you still there?* 2 minutes before. The server enforces the same limit through the `enervtek-admin-active` cookie, so a tab left open or a computer that was asleep is logged out too. Background data refreshes don't count as activity. Settings: `src/lib/session-policy.ts` |
 | Session ends or account blocked | API calls answer 401 → back to `/login`. If the backend refuses the account, `/auth/signout` clears the cookies |
 
 ## 5. Security
 
-- Tokens only in **httpOnly, SameSite=Lax** cookies (`Secure` in production); there's no Supabase client in the browser.
+- Tokens only in **httpOnly, SameSite=Lax** cookies (`Secure` in production); there's no Supabase client in the browser. They are **browser-session cookies**, and a session also ends after **30 minutes of inactivity**, checked on the server (see §4).
 - The **`/api/core` proxy** only reaches `/api/v1/*`, checks every path segment (no `..`), accepts writes only from this origin (Origin or Fetch-Metadata check) and only as JSON, limits bodies to 1 MiB, never forwards cookies, and has a timeout.
 - **Redirects after login** only go to same-site paths (`safeNextPath`), which prevents open redirects.
 - **Login errors** never say which e-mails exist; a password reset always gives the same answer.
@@ -127,4 +129,5 @@ Conventions:
 | Login says the account can't use the admin panel | It has no `core.access` permission (factory owners and operators use enervtek-analytics) |
 | "This account isn't registered in EnervTek" | It exists in Supabase but not in enervtek-core. Create users here or with `create-system-admin`, not in the Supabase dashboard |
 | Invitation link opens the login page with nothing happening | Check that `ADMIN_APP_URL` in enervtek-core equals `APP_URL`, and that it's in Supabase's Redirect URLs |
+| Logged out even though the browser stayed open | 30 minutes without activity, or the browser restored the tab (*Continue where you left off*) more than 30 minutes later |
 | Startup error "Invalid environment" | Fill in `.env.local` (see `.env.example`) |

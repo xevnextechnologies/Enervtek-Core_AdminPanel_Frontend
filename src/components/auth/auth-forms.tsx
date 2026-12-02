@@ -16,6 +16,7 @@ import { Field, FormError, Input } from "@/components/ui/form";
 const LINK_ERRORS: Record<string, string> = {
   link_invalid: "That link is invalid or has expired. Ask for a new one.",
   session_expired: "Your session has ended. Please log in again.",
+  idle_timeout: "You were logged out after 30 minutes without activity. Please log in again.",
   no_access:
     "This account can't use the admin panel. Factory owners and operators use the EnervTek dashboard instead.",
   unknown_user: "This account isn't registered in EnervTek. Ask a system admin to create it.",

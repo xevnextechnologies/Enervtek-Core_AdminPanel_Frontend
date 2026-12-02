@@ -9,6 +9,7 @@ import { logout } from "@/app/(auth)/actions";
 import { useDevices } from "@/lib/api/queries";
 import { PERMISSIONS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+import { IdleGuard } from "./idle-guard";
 import { NAV, type NavItem } from "./nav";
 import { useCan, useMe } from "./session";
 
@@ -181,6 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
+      <IdleGuard />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-lg focus:bg-panel focus:px-3 focus:py-2">
         Skip to content
       </a>

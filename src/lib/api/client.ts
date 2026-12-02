@@ -42,9 +42,10 @@ async function request<T>(
     if (res.status === 401 && typeof window !== "undefined") {
       // Session gone (expired, or the account was deactivated): a full reload to /login
       // drops every cached query, so nothing from the old session stays in memory.
-      const next = encodeURIComponent(window.location.pathname);
+      const params = new URLSearchParams({ next: window.location.pathname });
+      if (error.code === "idle_timeout") params.set("error", "idle_timeout");
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign(`/login?next=${next}`);
+      window.location.assign(`/login?${params}`);
     }
     throw error;
   }

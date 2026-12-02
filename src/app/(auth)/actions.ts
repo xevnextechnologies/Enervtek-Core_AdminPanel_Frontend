@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fetchMe } from "@/lib/core/server";
 import { env } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, endSession, markSessionActive } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/utils";
 
 export interface FormState {
@@ -71,12 +71,12 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     };
   }
 
+  await markSessionActive();
   redirect(safeNextPath(parsed.data.next));
 }
 
 export async function logout() {
-  const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  await endSession();
   redirect("/login");
 }
 
@@ -149,5 +149,7 @@ export async function establishSessionFromLink(input: {
     access_token: parsed.data.accessToken,
     refresh_token: parsed.data.refreshToken,
   });
-  return { ok: !error };
+  if (error) return { ok: false };
+  await markSessionActive();
+  return { ok: true };
 }
