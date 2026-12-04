@@ -57,7 +57,7 @@ Port **5173** matches enervtek-core's defaults (`ADMIN_APP_URL`, and the Supabas
 | Factory | `/sites/{id}`, `/zones`, `/meters` | **Meters** (add, edit, link to a gateway, deactivate), **Zones** (tree: add, rename, move, delete), **Gateways**, details |
 | Devices | `/devices` | Pending / active / disabled; online, late or offline from `last_seen_at` vs the upload interval |
 | Device | `/devices/{id}` | **Approve** into a company and factory, edit intervals and the RS-485 bus, link meters with slave IDs, disable, **reset key** |
-| Meter models | `/meter-models`, `/parameters` | Register map editor that checks overlaps, address range, read size, duplicates and required `ua`/`ia` while you type, using the same rules as `register_maps.py`. Server problems appear on their rows |
+| Meter models | `/meter-models`, `/parameters` | Register map editor that checks overlaps, address range, read size, duplicates and required `ua`/`ia` while you type, using the same rules as `register_maps.py`. Server problems appear on their rows. **Import JSON** pastes a whole map (or a whole model: it fills manufacturer, model etc. too) in the API's format; **Copy JSON** copies a map to reuse it |
 | Users | `/users`, `/roles`, `/user-roles` | Invite (or, in development, set a password), rename, deactivate, add and remove roles at the platform, a company or a factory |
 
 The lifecycle the screens follow (from enervtek-core):

@@ -226,7 +226,21 @@ export function NewMeterModelView() {
           <DetailsFields form={form} />
         </Panel>
         <Panel title="Register map" description="Where each reading lives in the meter's memory, and how to decode it.">
-          <RegisterMapEditor rows={rows} onChange={setRows} problems={[...(submitted || rows.length ? problems : []), ...serverProblems]} />
+          <RegisterMapEditor
+            rows={rows}
+            onChange={(next) => {
+              setRows(next);
+              setServerProblems([]);
+            }}
+            problems={[...(submitted || rows.length ? problems : []), ...serverProblems]}
+            onImportDetails={(d) => {
+              const opts = { shouldDirty: true, shouldValidate: true } as const;
+              if (d.manufacturer !== undefined) form.setValue("manufacturer", d.manufacturer, opts);
+              if (d.model !== undefined) form.setValue("model", d.model, opts);
+              if (d.description !== undefined) form.setValue("description", d.description ?? "", opts);
+              if (d.max_read_registers !== undefined) form.setValue("max_read_registers", String(d.max_read_registers), opts);
+            }}
+          />
         </Panel>
       </div>
     </form>

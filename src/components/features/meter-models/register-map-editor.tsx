@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertCircle, ListPlus, Plus, Trash2 } from "lucide-react";
-import { useMemo } from "react";
+import { AlertCircle, Copy, FileJson, ListPlus, Plus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useParameters } from "@/lib/api/queries";
@@ -16,6 +17,8 @@ import {
   type Problem,
   type RegisterRow,
 } from "./register-map";
+import { rowsToJson, type ImportedDetails } from "./register-json";
+import { RegisterJsonImport } from "./register-json-import";
 
 const CATEGORY_LABELS: Record<string, string> = {
   voltage: "Voltage",
@@ -60,12 +63,16 @@ export function RegisterMapEditor({
   onChange,
   problems,
   readOnly,
+  onImportDetails,
 }: {
   rows: RegisterRow[];
   onChange: (rows: RegisterRow[]) => void;
   problems: Problem[];
   readOnly?: boolean;
+  /** New models only: details (manufacturer, model, …) found in imported JSON. */
+  onImportDetails?: (details: ImportedDetails) => void;
 }) {
+  const [importing, setImporting] = useState(false);
   const parameters = useParameters();
   const params = useMemo(() => parameters.data ?? [], [parameters.data]);
   const byCode = useMemo(() => new Map(params.map((p) => [p.code, p])), [params]);
@@ -80,6 +87,14 @@ export function RegisterMapEditor({
 
   const set = (i: number, patch: Partial<RegisterRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const addRow = () => onChange([...rows, emptyRow(undefined, nextAddress(rows))]);
+  const copyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(rowsToJson(rows));
+      toast.success("Register map copied as JSON");
+    } catch {
+      toast.error("Couldn't copy: the browser blocked the clipboard.");
+    }
+  };
   const addRequired = () => {
     const missing = THREE_PHASE_REQUIRED.filter((c) => !taken.has(c));
     let next = [...rows];
@@ -96,8 +111,19 @@ export function RegisterMapEditor({
           {support === "single" && <Badge tone="info">Single-phase meters only</Badge>}
           {support === "none" && <Badge tone="warn">Missing ua / ia</Badge>}
         </div>
-        {!readOnly && (
-          <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {rows.length > 0 && (
+            <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={copyJson}>
+              Copy JSON
+            </Button>
+          )}
+          {!readOnly && (
+            <Button size="sm" variant="secondary" icon={<FileJson className="size-4" />} onClick={() => setImporting(true)}>
+              Import JSON
+            </Button>
+          )}
+          {!readOnly && (
+            <>
             {THREE_PHASE_REQUIRED.some((c) => !taken.has(c)) && (
               <Button size="sm" variant="secondary" icon={<ListPlus className="size-4" />} onClick={addRequired} disabled={!params.length}>
                 Add required voltages &amp; currents
@@ -106,9 +132,14 @@ export function RegisterMapEditor({
             <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={addRow}>
               Add register
             </Button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
+
+      {!readOnly && (
+        <RegisterJsonImport open={importing} onOpenChange={setImporting} rows={rows} onImport={onChange} onDetails={onImportDetails} />
+      )}
 
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[960px] border-collapse text-[13px]">
@@ -130,7 +161,7 @@ export function RegisterMapEditor({
             {rows.length === 0 && (
               <tr>
                 <td colSpan={10} className="px-4 py-10 text-center text-muted">
-                  No registers yet. Start with <strong>Add required voltages &amp; currents</strong>, using the addresses from the meter&apos;s Modbus manual.
+                  No registers yet. Start with <strong>Add required voltages &amp; currents</strong>, using the addresses from the meter&apos;s Modbus manual, or paste the whole map with <strong>Import JSON</strong>.
                 </td>
               </tr>
             )}
