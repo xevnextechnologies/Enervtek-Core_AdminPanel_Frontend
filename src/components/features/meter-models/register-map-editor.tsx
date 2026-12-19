@@ -30,6 +30,11 @@ const CATEGORY_LABELS: Record<string, string> = {
   demand: "Demand",
   max_demand: "Maximum demand",
   min_max: "Minimum / maximum",
+  phase_angle: "Phase angle",
+  harmonics: "Harmonics",
+  unbalance: "Unbalance and sequence",
+  quality: "Power quality",
+  meter: "Meter",
 };
 
 const CELL =

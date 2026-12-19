@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DATA_TYPES, RATIOS, type Register } from "@/lib/api/types";
-import { newKey, type RegisterRow } from "./register-map";
+import { MAX_REGISTERS_PER_MODEL as MAX_REGISTERS, newKey, type RegisterRow } from "./register-map";
 
 /**
  * Register maps as JSON, in the same shape as enervtek-core's API
@@ -14,7 +14,6 @@ import { newKey, type RegisterRow } from "./register-map";
  */
 
 export const MAX_IMPORT_CHARS = 512_000;
-const MAX_REGISTERS = 200;
 
 const ORDER = z.enum(["big", "little"], { error: "must be \"big\" or \"little\"" });
 

@@ -6,6 +6,9 @@ import { REGISTER_WIDTH, type DataType, type Parameter, type Ratio, type Registe
  */
 
 export const LAST_ADDRESS = 65535;
+/** Most values one meter model may map: the API's MAX_REGISTERS_PER_MODEL and the ESP firmware's
+ *  kMaxRegistersPerMeter (1.0.2+). The whole catalog (321) fits. */
+export const MAX_REGISTERS_PER_MODEL = 350;
 export const ALWAYS_REQUIRED = ["ua", "ia"];
 export const THREE_PHASE_REQUIRED = ["ua", "ub", "uc", "ia", "ib", "ic"];
 
@@ -24,15 +27,19 @@ export interface Problem {
 let counter = 0;
 export const newKey = () => `r${++counter}-${Date.now().toString(36)}`;
 
-/** The usual transformer ratio for a parameter: voltages PT, currents CT, power and energy both. */
+/** Units scaled by both transformer ratios: power and energy. */
+const POWER_UNITS = new Set(["kW", "kvar", "kVA", "kWh", "kvarh", "kVAh"]);
+
+/**
+ * The usual transformer ratio for a parameter, from its unit: volts PT, amps CT, power and
+ * energy both. Everything else (%, degrees, Hz, °C, power factor, crest/K factor) none.
+ */
 export function defaultRatio(p: Parameter | undefined): Ratio {
   if (!p) return "none";
-  if (p.category === "voltage") return "pt";
-  if (p.category === "current") return "ct";
-  if (p.category === "power_factor" || p.category === "frequency") return "none";
-  if (p.unit === "A") return "ct";
   if (p.unit === "V") return "pt";
-  return "ct_pt";
+  if (p.unit === "A") return "ct";
+  if (p.unit && POWER_UNITS.has(p.unit)) return "ct_pt";
+  return "none";
 }
 
 export function emptyRow(parameter?: Parameter, address = 0): RegisterRow {
@@ -122,7 +129,9 @@ export function validate(rows: RegisterRow[], maxRead: number, known: Set<string
   const mapped = new Set(rows.map((r) => r.parameter_code));
   const missing = ALWAYS_REQUIRED.filter((c) => !mapped.has(c));
   if (missing.length) problems.push({ message: `Every meter model must map ${missing.join(", ")}.` });
-  if (rows.length > 200) problems.push({ message: "At most 200 registers per model." });
+  if (rows.length > MAX_REGISTERS_PER_MODEL) {
+    problems.push({ message: `At most ${MAX_REGISTERS_PER_MODEL} registers per model; this has ${rows.length}.` });
+  }
   return problems;
 }
 
