@@ -1,13 +1,16 @@
 "use client";
 
-import { ArrowRight, Building2, CheckCircle2, Cpu, Gauge, Users } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, Building2, CheckCircle2, Cpu, Gauge, Radio, Users } from "lucide-react";
 import Link from "next/link";
+import { FlagGuideButton } from "@/components/features/monitoring/flag-guide";
+import { NeedsAttention } from "@/components/features/monitoring/monitoring-parts";
 import { useCan, useMe } from "@/components/layout/session";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, ErrorState, PageHeader, Panel, StatCard, TableSkeleton } from "@/components/ui/data";
-import { useDevices, useMeterModels, useOrganizations, useUsers } from "@/lib/api/queries";
+import { useDevices, useMeterModels, useMonitoring, useOrganizations, useUsers } from "@/lib/api/queries";
 import { timeAgo } from "@/lib/format";
+import { intakeVerdict } from "@/lib/monitoring";
 import { PERMISSIONS } from "@/lib/permissions";
 
 function Count({ value, loading }: { value: number | undefined; loading: boolean }) {
@@ -26,7 +29,7 @@ const SETUP_STEPS = [
 
 export function DashboardView() {
   const me = useMe();
-  const { can } = useCan();
+  const { can, platformWide } = useCan();
   const canOrgs = can(PERMISSIONS.organizations);
   const canDevices = can(PERMISSIONS.devices);
   const canModels = can(PERMISSIONS.meterModels);
@@ -38,6 +41,10 @@ export function DashboardView() {
   const disabled = useDevices({ status: "disabled", limit: 1 }, { enabled: canDevices });
   const models = useMeterModels({ limit: 1 }, canModels);
   const users = useUsers({ limit: 1 }, canUsers);
+  const monitoring = useMonitoring(canDevices);
+  const health = monitoring.data;
+  const attention = health ? health.devices.critical + health.devices.warning : undefined;
+  const intake = health?.ingest && platformWide(PERMISSIONS.devices) ? intakeVerdict(health.ingest) : null;
 
   const firstName = me.full_name.split(" ")[0];
 
@@ -101,8 +108,49 @@ export function DashboardView() {
         )}
       </div>
 
+      {canDevices && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <StatCard
+            label="Gateways online"
+            value={
+              monitoring.isPending ? (
+                <Count value={undefined} loading />
+              ) : (
+                <>
+                  {health?.devices.online ?? "—"}
+                  <span className="text-[16px] font-semibold text-faint"> / {health?.devices.active ?? "—"}</span>
+                </>
+              )
+            }
+            hint={health ? `${health.devices.late} late · ${health.devices.offline} offline` : "Active gateways sending data"}
+            href="/monitoring"
+            tone="brand"
+            icon={<Activity />}
+          />
+          <StatCard
+            label="Need attention"
+            value={<Count value={attention} loading={monitoring.isPending} />}
+            hint={health ? `${health.devices.critical} critical · ${health.devices.warning} warnings` : "Gateways with problems"}
+            href="/monitoring"
+            tone={attention ? "warn" : undefined}
+            icon={<AlertTriangle />}
+          />
+          {intake && (
+            <StatCard
+              label="Data intake"
+              value={<span className="text-[20px]">{intake.percent === null ? "—" : `${intake.percent}%`}</span>}
+              hint={intake.title}
+              href="/monitoring"
+              tone={intake.tone === "ok" ? "brand" : intake.tone === "neutral" ? undefined : "warn"}
+              icon={<Radio />}
+            />
+          )}
+        </div>
+      )}
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {canDevices ? (
+          <div className="min-w-0 space-y-6">
           <Panel
             title="Devices waiting for approval"
             description="A new ESP32 shows up here after its first boot. Approve it into a factory to let it send readings."
@@ -147,6 +195,26 @@ export function DashboardView() {
               </ul>
             )}
           </Panel>
+          <Panel
+            title="Gateways needing attention"
+            description="Offline gateways, meters not answering, failed updates and more."
+            actions={
+              <>
+                <FlagGuideButton label="Flags" />
+                <ButtonLink href="/monitoring" variant="secondary" size="sm">Monitoring</ButtonLink>
+              </>
+            }
+            bodyClassName=""
+          >
+            {monitoring.isPending ? (
+              <TableSkeleton rows={3} cols={3} />
+            ) : monitoring.isError ? (
+              <ErrorState error={monitoring.error} onRetry={() => monitoring.refetch()} compact />
+            ) : (
+              <NeedsAttention gateways={monitoring.data.gateways} limit={5} />
+            )}
+          </Panel>
+          </div>
         ) : (
           <div />
         )}

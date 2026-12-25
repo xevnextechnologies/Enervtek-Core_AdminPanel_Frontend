@@ -96,6 +96,15 @@ export interface Device {
   stop_bits: 1 | 2;
   modbus_timeout_ms: number;
   firmware_version: string | null;
+  /** The firmware build the gateway reports (esp32dev, esp32dev-w5500); null: no OTA. */
+  board: string | null;
+  /** The version an admin wants it to run; null: left alone. */
+  firmware_target: string | null;
+  /** Raised by every new target and every retry. */
+  firmware_attempt: number;
+  /** The gateway's last report about updating. */
+  ota_status: OtaStatus | null;
+  ota_status_at: ISODate | null;
   last_seen_at: ISODate | null;
   last_ip: string | null;
   registered_at: ISODate;
@@ -103,6 +112,27 @@ export interface Device {
   approved_by: UUID | null;
   created_at: ISODate;
   updated_at: ISODate;
+}
+
+/** enervtek-core OtaStatusIn: what the gateway reports about updating itself. */
+export const OTA_STATES = [
+  "idle",
+  "waiting",
+  "downloading",
+  "installed",
+  "trial",
+  "ok",
+  "failed",
+  "rolled_back",
+] as const;
+export type OtaState = (typeof OTA_STATES)[number];
+
+export interface OtaStatus {
+  state: OtaState;
+  target?: string;
+  attempt?: number;
+  failed_version?: string;
+  error?: string;
 }
 
 export interface DeviceSettings {
@@ -288,4 +318,137 @@ export interface UserCreate {
   full_name: string;
   roles: RoleAssignmentInput[];
   initial_password?: string;
+}
+
+// --- Firmware (over-the-air updates) -------------------------------------------------------
+
+export interface FirmwareRelease {
+  id: UUID;
+  version: string;
+  board: string;
+  size: number;
+  sha256: string;
+  git_sha: string | null;
+  created_at: ISODate;
+  retired_at: ISODate | null;
+  /** Gateways whose target is this release. */
+  targeted_by: number;
+  /** Gateways that report running this version (on this board). */
+  running_on: number;
+}
+
+export interface FirmwareReleaseList {
+  items: FirmwareRelease[];
+}
+
+// --- Monitoring ----------------------------------------------------------------------------
+
+export type Severity = "critical" | "warning" | "info";
+export type Connectivity = "online" | "late" | "offline" | "never";
+
+export interface Issue {
+  /** offline, late, never_seen, no_meters, upload_backlog, weak_signal, low_memory,
+   * meters_failing, frequent_restarts, update_failed, updating, update_pending,
+   * quarantined_data */
+  code: string;
+  severity: Severity;
+  message: string;
+}
+
+export interface GatewayHealth {
+  id: UUID;
+  hardware_id: string;
+  name: string | null;
+  organization_id: UUID | null;
+  site_id: UUID | null;
+  site_name: string | null;
+  read_interval_ms: number;
+  upload_interval_ms: number;
+  last_seen_at: ISODate | null;
+  connectivity: Connectivity;
+  /** The worst issue; null: all good. */
+  severity: Severity | null;
+  issues: Issue[];
+  firmware_version: string | null;
+  firmware_target: string | null;
+  board: string | null;
+  ota_state: OtaState | null;
+  meter_count: number;
+  meters_failing: number;
+  /** Its latest health report (last 24 h). */
+  report_at: ISODate | null;
+  rssi_dbm: number | null;
+  free_heap_bytes: number | null;
+  buffered_readings: number | null;
+  uptime_s: number | null;
+  restarts_24h: number;
+  quarantined: number;
+}
+
+export interface IngestStatus {
+  consumer: { enabled: boolean; subscribed: boolean; sessions: number };
+  window_start: ISODate;
+  window_end: ISODate;
+  readings_in_window: number;
+  expected_in_window: number;
+  last_reading_received_at: ISODate | null;
+  last_device_contact_at: ISODate | null;
+}
+
+export interface QuarantineStatus {
+  unresolved: number;
+  received_24h: number;
+  by_reason: { reason: string; count: number; last_received_at: ISODate }[];
+}
+
+export interface MonitoringOverview {
+  generated_at: ISODate;
+  devices: {
+    pending: number;
+    active: number;
+    disabled: number;
+    online: number;
+    late: number;
+    offline: number;
+    never_seen: number;
+    critical: number;
+    warning: number;
+    healthy: number;
+  };
+  /** Gateways per issue code. */
+  issue_counts: Record<string, number>;
+  /** Every active gateway in scope, those needing attention first. */
+  gateways: GatewayHealth[];
+  /** Platform-wide admins only. */
+  ingest: IngestStatus | null;
+  quarantine: QuarantineStatus | null;
+}
+
+export interface MeterHealth {
+  slave_id: number;
+  /** null: the gateway reports it, but it isn't linked any more. */
+  meter_id: UUID | null;
+  name: string | null;
+  /** The last read worked; null: not tried yet. */
+  ok: boolean | null;
+  error_count: number | null;
+  last_error: string | null;
+}
+
+export interface HealthPoint {
+  time: ISODate;
+  rssi_dbm: number | null;
+  free_heap_bytes: number | null;
+  buffered_readings: number | null;
+  uptime_s: number | null;
+}
+
+export interface GatewayDetailHealth {
+  gateway: GatewayHealth;
+  meters: MeterHealth[];
+  meter_report_at: ISODate | null;
+  /** Oldest first, at most 240 points. */
+  history: HealthPoint[];
+  /** Unresolved quarantine rows per reason. */
+  quarantine: Record<string, number>;
 }

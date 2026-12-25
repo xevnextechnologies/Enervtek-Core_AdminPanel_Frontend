@@ -1,7 +1,10 @@
 "use client";
 
 import { Cpu, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { FirmwareCell } from "@/components/features/firmware/firmware-badges";
+import { FlagGuideButton } from "@/components/features/monitoring/flag-guide";
+import { IssueChips } from "@/components/features/monitoring/monitoring-parts";
 import { Button } from "@/components/ui/button";
 import {
   EmptyState,
@@ -18,7 +21,7 @@ import {
 } from "@/components/ui/data";
 import { Select } from "@/components/ui/form";
 import { useOrganizationNames } from "@/lib/api/lookups";
-import { useDevices } from "@/lib/api/queries";
+import { useDevices, useMonitoring } from "@/lib/api/queries";
 import type { DeviceStatus } from "@/lib/api/types";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { DeviceStatusBadge } from "./device-badges";
@@ -44,6 +47,9 @@ export function DevicesView() {
     { refetchInterval: 30_000 },
   );
   const pendingCount = useDevices({ status: "pending", limit: 1 }, { refetchInterval: 30_000 }).data?.total;
+  // Issues of active gateways, from the Monitoring page's query.
+  const monitoring = useMonitoring();
+  const health = useMemo(() => new Map((monitoring.data?.gateways ?? []).map((g) => [g.id, g])), [monitoring.data]);
 
   const reset = () => setOffset(0);
   const filtered = status !== "all" || Boolean(search) || Boolean(organizationId);
@@ -54,13 +60,16 @@ export function DevicesView() {
         title="Devices"
         description="ESP32 gateways. Each one registers itself on first boot and waits here until you approve it into a factory."
         actions={
-          <Button
-            variant="secondary"
-            icon={<RefreshCw className={query.isFetching ? "size-4 animate-spin" : "size-4"} />}
-            onClick={() => query.refetch()}
-          >
-            Refresh
-          </Button>
+          <>
+            <FlagGuideButton />
+            <Button
+              variant="secondary"
+              icon={<RefreshCw className={query.isFetching ? "size-4 animate-spin" : "size-4"} />}
+              onClick={() => query.refetch()}
+            >
+              Refresh
+            </Button>
+          </>
         }
       />
 
@@ -108,7 +117,7 @@ export function DevicesView() {
         </div>
 
         {query.isPending ? (
-          <TableSkeleton cols={5} />
+          <TableSkeleton cols={6} />
         ) : query.isError ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
         ) : query.data.items.length === 0 ? (
@@ -129,6 +138,7 @@ export function DevicesView() {
                   <Th>Device</Th>
                   <Th>Status</Th>
                   <Th>Company</Th>
+                  <Th>Health</Th>
                   <Th>Firmware</Th>
                   <Th>Last seen</Th>
                   <Th className="text-right">Registered</Th>
@@ -147,7 +157,12 @@ export function DevicesView() {
                     <Td className="text-muted">
                       {d.organization_id ? (orgNames.get(d.organization_id) ?? "—") : <span className="text-faint">Unclaimed</span>}
                     </Td>
-                    <Td className="font-mono text-[12.5px] text-muted">{d.firmware_version ?? "—"}</Td>
+                    <Td>
+                      {health.get(d.id) ? <IssueChips issues={health.get(d.id)!.issues} max={2} /> : <span className="text-faint">—</span>}
+                    </Td>
+                    <Td>
+                      <FirmwareCell device={d} />
+                    </Td>
                     <Td className="text-muted" >
                       <span title={formatDateTime(d.last_seen_at)}>{timeAgo(d.last_seen_at)}</span>
                     </Td>

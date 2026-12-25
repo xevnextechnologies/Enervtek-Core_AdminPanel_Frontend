@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { logout } from "@/app/(auth)/actions";
-import { useDevices } from "@/lib/api/queries";
+import { useDevices, useMonitoring } from "@/lib/api/queries";
 import { PERMISSIONS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { IdleGuard } from "./idle-guard";
@@ -24,10 +24,29 @@ function usePendingDevices(enabled: boolean) {
   return enabled ? (data?.total ?? 0) : 0;
 }
 
-function NavLink({ item, mini, pending, onNavigate }: { item: NavItem; mini: boolean; pending: number; onNavigate: () => void }) {
+function useCriticalGateways(enabled: boolean) {
+  // The same query as the Monitoring page (refreshed every minute), so it costs one request.
+  const { data } = useMonitoring(enabled);
+  return enabled ? (data?.devices.critical ?? 0) : 0;
+}
+
+function NavLink({
+  item,
+  mini,
+  pending,
+  critical,
+  onNavigate,
+}: {
+  item: NavItem;
+  mini: boolean;
+  pending: number;
+  critical: number;
+  onNavigate: () => void;
+}) {
   const pathname = usePathname();
   const active = isActive(pathname, item.href);
   const showBadge = item.pendingBadge && pending > 0;
+  const showAlert = item.attentionBadge && critical > 0;
   return (
     <Link
       href={item.href}
@@ -54,14 +73,28 @@ function NavLink({ item, mini, pending, onNavigate }: { item: NavItem; mini: boo
           {pending}
         </span>
       )}
+      {showAlert && (
+        <span
+          className={cn(
+            "num grid min-w-5 place-items-center rounded-full bg-danger-bg px-1.5 text-[11px] font-semibold text-danger",
+            mini && "lg:absolute lg:top-0.5 lg:right-1 lg:min-w-4 lg:px-1 lg:text-[10px]",
+          )}
+          aria-label={`${critical} gateways with a critical issue`}
+        >
+          {critical}
+        </span>
+      )}
     </Link>
   );
 }
 
 function Sidebar({ open, onClose, mini, onToggleMini }: { open: boolean; onClose: () => void; mini: boolean; onToggleMini: () => void }) {
-  const { can } = useCan();
+  const { can, platformWide } = useCan();
   const pending = usePendingDevices(can(PERMISSIONS.devices));
-  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.permission || can(i.permission)) })).filter(
+  const critical = useCriticalGateways(can(PERMISSIONS.devices));
+  const visible = (i: NavItem) =>
+    !i.permission || (i.platformWide ? platformWide(i.permission) : can(i.permission));
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(visible) })).filter(
     (g) => g.items.length > 0,
   );
 
@@ -105,7 +138,7 @@ function Sidebar({ open, onClose, mini, onToggleMini }: { open: boolean; onClose
               {mini && i > 0 && <div className="mx-2 -mt-3 mb-3 hidden h-px bg-white/8 lg:block" />}
               <div className="space-y-0.5">
                 {g.items.map((item) => (
-                  <NavLink key={item.href} item={item} mini={mini} pending={pending} onNavigate={onClose} />
+                  <NavLink key={item.href} item={item} mini={mini} pending={pending} critical={critical} onNavigate={onClose} />
                 ))}
               </div>
             </div>

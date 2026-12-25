@@ -46,17 +46,20 @@ Port **5173** matches enervtek-core's defaults (`ADMIN_APP_URL`, and the Supabas
 | Production build / run | `npm run build` then `npm start` |
 | Type check | `npm run typecheck` |
 | Lint | `npm run lint` |
+| Tests | `npm test` (Node's own test runner, no extra packages: the firmware and monitoring rules in `src/lib/*.test.ts`) |
 
 ## 3. What's in it
 
 | Screen | Backend | What you can do |
 |---|---|---|
-| Dashboard | several | Devices awaiting approval (refreshed every 30 s), counts, the setup order from `hardware-flow.md` |
+| Dashboard | several, `/monitoring` | Devices awaiting approval (refreshed every 30 s), counts, gateways online, how many need attention, whether data is arriving, the 5 worst gateways, the setup order from `hardware-flow.md` |
+| Monitoring | `/monitoring` | Refreshed every minute. **Data intake** (connected to the broker? readings stored in the last hour vs expected, last reading stored), **quarantine** per reason with what to do, **needs attention** (each gateway's issues explained), and every active gateway's status, issues, meters, Wi-Fi signal, memory, buffer, uptime and restarts, firmware. **What the flags mean**: a guide to every badge (severity, connection, each issue, the table's values, each firmware update state) with what it means and what to do; shown on this page and opened by the “What do the flags mean?” button on the Dashboard, Devices, device and Firmware pages (`components/features/monitoring/flag-guide.tsx`, texts in `lib/monitoring.ts` and `lib/firmware.ts`). Hovering a flag in a table shows its details too. The sidebar shows how many gateways have a critical issue |
 | Companies | `/organizations` | List, search, create (platform-wide admins), edit slug, suspend / reactivate |
 | Company | `/organizations/{id}`, `/organizations/{id}/sites` | Factories, the company's devices and people |
 | Factory | `/sites/{id}`, `/zones`, `/meters` | **Meters** (add, edit, link to a gateway, deactivate), **Zones** (tree: add, rename, move, delete), **Gateways**, details |
-| Devices | `/devices` | Pending / active / disabled; online, late or offline from `last_seen_at` vs the upload interval |
-| Device | `/devices/{id}` | **Approve** into a company and factory, edit intervals and the RS-485 bus, link meters with slave IDs, disable, **reset key** |
+| Devices | `/devices`, `/monitoring` | Pending / active / disabled; online, late or offline from `last_seen_at` vs the upload interval; each gateway's issues; firmware with its target and update state |
+| Device | `/devices/{id}`, `/devices/{id}/health` | **Approve** into a company and factory, edit intervals and the RS-485 bus, link meters with slave IDs, disable, **reset key**. **Health**: issues, signal, memory, buffer, uptime, restarts, 24 h / 7 day charts, every meter's last read and errors, its data in quarantine. **Firmware**: running version, board, target, update state and failure reason; set or clear the target, retry a failed update |
+| Firmware | `/firmware/releases`, `/devices/{id}/firmware-target` | Platform-wide admins. Releases (per version and board, who targets / runs each), **assign** a release to several gateways at once, **retire** a bad one, and every gateway's update state |
 | Meter models | `/meter-models`, `/parameters` | Register map editor that checks overlaps, address range, read size, duplicates and required `ua`/`ia` while you type, using the same rules as `register_maps.py`. Server problems appear on their rows. **Import JSON** pastes a whole map (or a whole model: it fills manufacturer, model etc. too) in the API's format; **Copy JSON** copies a map to reuse it |
 | Users | `/users`, `/roles`, `/user-roles` | Invite (or, in development, set a password), rename, deactivate, add and remove roles at the platform, a company or a factory |
 
@@ -69,6 +72,10 @@ The lifecycle the screens follow (from enervtek-core):
 ```
 
 Changing a device's intervals, bus settings, or its meters' CT/PT ratios or register map changes its `config_hash`. The gateway picks the change up after its next upload; nobody needs to visit the factory. The screens say so where it matters.
+
+**Firmware updates** work the same way: a target version is one more setting. Pushing a version tag only puts a release on the shelf (the Firmware page); a gateway installs it only when you set it as its target, on the device page or for many gateways at once on the Firmware page. It then uploads its buffer, downloads while it keeps reading meters, checks the signature, and runs the new version on a 10-minute trial, switching back by itself if it doesn't work. A gateway without a board runs firmware older than 1.1.0 and needs one USB flash first.
+
+**Monitoring** issues are decided by enervtek-core (`services/monitoring.py`), so the rules exist once; the Monitoring page explains each threshold. A gateway only reports its health when it uploads readings, so one whose meters all fail looks offline.
 
 ## 4. Login flows
 
@@ -112,6 +119,8 @@ src/
     ├── core/server.ts           Server-side calls to enervtek-core
     ├── supabase/                Server and proxy Supabase clients, cookie settings
     ├── env.ts                   Validated server settings
+    ├── firmware.ts              Update states, version order, which release a gateway can get (+ .test.ts)
+    ├── monitoring.ts            Issue labels, quarantine reasons, the data-intake verdict (+ .test.ts)
     └── format.ts, permissions.ts, forms.ts, utils.ts
 ```
 

@@ -13,11 +13,14 @@ import type {
   DeviceApprove,
   DeviceStatus,
   DeviceUpdate,
+  FirmwareReleaseList,
+  GatewayDetailHealth,
   Meter,
   MeterInput,
   MeterModel,
   MeterModelCreate,
   MeterModelDetail,
+  MonitoringOverview,
   Organization,
   Page,
   Parameter,
@@ -52,6 +55,9 @@ export const keys = {
   roles: ["roles"] as const,
   users: (q?: Query) => ["users", q ?? {}] as const,
   user: (id: string) => ["user", id] as const,
+  firmwareReleases: ["firmware-releases"] as const,
+  monitoring: ["monitoring"] as const,
+  deviceHealth: (id: string, hours: number) => ["device-health", id, hours] as const,
 };
 
 function useInvalidate() {
@@ -247,6 +253,105 @@ export function useUpdateDevice(id: string) {
 
 export function useResetDeviceKey(id: string) {
   return useDeviceMutation(() => api.post<Device>(`/devices/${id}/reset-key`));
+}
+
+// --- Firmware (over-the-air updates) ---------------------------------------------------------
+
+/** Releases CI uploaded. Platform-wide admins only (others get 403). */
+export function useFirmwareReleases(enabled = true) {
+  return useQuery({
+    queryKey: keys.firmwareReleases,
+    queryFn: ({ signal }) =>
+      api.get<FirmwareReleaseList>("/firmware/releases", undefined, signal),
+    enabled,
+  });
+}
+
+export function useRetireRelease() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (releaseId: string) => api.post<void>(`/firmware/releases/${releaseId}/retire`),
+    onSuccess: () => invalidate(keys.firmwareReleases),
+  });
+}
+
+/** After a target change: the device, the lists, the release counts and the monitoring. */
+function useFirmwareMutation<V>(fn: (v: V) => Promise<Device>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (device) => {
+      qc.setQueryData(keys.device(device.id), device);
+      return Promise.all(
+        [["devices"], keys.firmwareReleases, keys.monitoring, ["device-health", device.id]].map(
+          (queryKey) => qc.invalidateQueries({ queryKey }),
+        ),
+      );
+    },
+  });
+}
+
+/** Set (or with null, clear) the version a gateway should run. */
+export function useSetFirmwareTarget(deviceId: string) {
+  return useFirmwareMutation((version: string | null) =>
+    api.put<Device>(`/devices/${deviceId}/firmware-target`, { version }),
+  );
+}
+
+/**
+ * The same for several gateways (the API takes one at a time): every call is made, and
+ * each result is reported, so one refusal doesn't stop the others.
+ */
+export function useAssignFirmware() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ version, deviceIds }: { version: string; deviceIds: string[] }) => {
+      const results: { deviceId: string; error: unknown | null }[] = [];
+      for (const deviceId of deviceIds) {
+        try {
+          await api.put<Device>(`/devices/${deviceId}/firmware-target`, { version });
+          results.push({ deviceId, error: null });
+        } catch (error) {
+          results.push({ deviceId, error });
+        }
+      }
+      return results;
+    },
+    onSettled: () =>
+      Promise.all(
+        [["devices"], ["device"], keys.firmwareReleases, keys.monitoring].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+/** Let a gateway try its target again after the update failed. */
+export function useRetryFirmware(deviceId: string) {
+  return useFirmwareMutation(() => api.post<Device>(`/devices/${deviceId}/firmware-retry`));
+}
+
+// --- Monitoring ------------------------------------------------------------------------------
+
+/** Fleet health, data intake and quarantine. Refreshed every minute while shown. */
+export function useMonitoring(enabled = true) {
+  return useQuery({
+    queryKey: keys.monitoring,
+    queryFn: ({ signal }) => api.get<MonitoringOverview>("/monitoring", undefined, signal),
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
+export function useDeviceHealth(id: string | null | undefined, hours = 24, enabled = true) {
+  return useQuery({
+    queryKey: keys.deviceHealth(id ?? "", hours),
+    queryFn: ({ signal }) =>
+      api.get<GatewayDetailHealth>(`/devices/${id}/health`, { hours }, signal),
+    enabled: Boolean(id) && enabled,
+    refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
+  });
 }
 
 // --- Meter models ----------------------------------------------------------------------------

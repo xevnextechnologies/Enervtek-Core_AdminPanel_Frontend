@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { DeviceFirmwarePanel } from "@/components/features/firmware/device-firmware-panel";
 import { MeterDialog } from "@/components/features/meters/meter-form";
+import { DeviceHealthPanel } from "@/components/features/monitoring/device-health-panel";
 import { MetersTable } from "@/components/features/meters/meters-table";
 import { Button } from "@/components/ui/button";
 import { CopyText, DetailList, EmptyState, ErrorState, PageHeader, Panel, Skeleton, TableSkeleton } from "@/components/ui/data";
@@ -128,6 +130,7 @@ function DeviceDetail({ device }: { device: Device }) {
         <div className="min-w-0 space-y-6">
           {pendingApproval && <ApproveDevice device={device} />}
           {device.site_id && device.status !== "pending" && <DeviceMeters device={device} />}
+          {device.status === "active" && <DeviceHealthPanel device={device} />}
           {!pendingApproval && <DeviceSettingsForm device={device} />}
         </div>
 
@@ -162,6 +165,7 @@ function DeviceDetail({ device }: { device: Device }) {
               ]}
             />
           </Panel>
+          {device.status !== "pending" && <DeviceFirmwarePanel device={device} />}
           <Panel title="Activity">
             <DetailList
               columns={1}
